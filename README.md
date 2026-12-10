@@ -67,7 +67,7 @@ Raw files are not stored in this repo. They live in the Unity Catalog volume `cr
 ## Status
 
 - [ ] Phase 1: Model design
-- [ ] Phase 2: Volume and Bronze
+- [x] Phase 2: Volume and Bronze (3,040,900 records reconciled; NYC multi-line record handled)
 - [ ] Phase 3: Silver with DQX
 - [ ] Phase 4: Gold
 - [ ] Phase 5: BI
