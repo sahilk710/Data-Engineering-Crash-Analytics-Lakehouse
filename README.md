@@ -335,28 +335,7 @@ Create a Databricks Job with dependencies `00 → 01 → 02 → 03 → 04 → 05
 
 Prepare the course's requested 2–3 page report with supporting model and validation evidence in `docs/`. Suggested structure: business objective and source limitations; architecture and dimensional model; Silver transformations and DQX decisions; SCD rationale and reconciliation results; dashboard findings and limitations. Include the mapping change log, diagram, and key check outputs as supporting material. Do not claim dashboard findings before the workbooks have been validated.
 
-## Limitations and completion checklist
 
-- [x] Catalog, schemas, volume and Bronze ingestion implemented and reconciled.
-- [x] Silver profiling, factor mapping, standardization, DQX gate and reconciliation implemented.
-- [x] Current Gold dimensions, fact, bridge and verification implemented; 68 reported checks passed.
-- [ ] Complete/verify assignment-specific model diagram and design answers (including Navicat deliverable if required).
-- [ ] Verify professor-required Silver `street_name` and five factor slots against the implemented 13-column schema/array representation; extend or obtain approval for deviations.
-- [ ] Verify professor-required Gold time dimension, full 2012–2024 calendar/fact coverage and hourly analytics. Current implementation has four dimensions and limits Gold to 2015–2023; consider retaining full valid history in Gold and applying the comparative window in BI if the brief requires it.
-- [ ] Ensure every fact crash has a bridge member if required by the brief. Currently 629,090 Gold crashes have no mapped factor; consider explicit Unknown bridge pairs without inventing causes.
-- [ ] Document low NYC factor occurrence coverage, code 42 inconsistency, unavailable city-specific measures and coordinate coverage in reports.
-- [ ] Pin dependencies; verify fresh-workspace execution, job orchestration and rerun behavior.
-- [ ] Complete Tableau and Power BI workbooks, reconcile their metrics to Gold, and publish screenshots.
-- [ ] Complete final report and assignment submission materials.
-
-## Team contributions
-
-| Contributor | Reported completed work | Planned work |
-|---|---|---|
-| Deep Prajapati | Shared configuration, storage setup, raw-to-Parquet and Bronze ingestion | Power BI dashboard, collaborative final delivery |
-| Sahil Kasliwal | Silver profiling, mapping, standardization, DQX validation; Gold modeling and verification | Tableau dashboard, collaborative final delivery |
-
-Both contributors share responsibility for final model decisions, orchestration, documentation and validation.
 
 ## References
 
