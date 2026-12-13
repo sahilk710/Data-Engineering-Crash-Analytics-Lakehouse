@@ -22,6 +22,6 @@ digraph Lakehouse {
  bronze -> ops [style=dashed,constraint=false]; dq -> ops [style=dashed,constraint=false]; gold -> ops [style=dashed,constraint=false];
  }
  ny -> raw; ch -> raw; au -> raw; map -> raw;
- {rank=same; tb [label="TABLEAU\nPlanned: Sahil",fillcolor="#EDF3FC",style="rounded,filled,dashed"]; pbi [label="POWER BI\nPlanned: Deep",fillcolor="#FFF7DF",style="rounded,filled,dashed"]; report [label="FINAL REPORT\nPlanned",style="rounded,filled,dashed"];}
- gold -> tb [style=dashed]; gold -> pbi [style=dashed]; gold -> report [style=dashed];
+ {rank=same; tb [label="TABLEAU WORKBOOK\n10 questions, 4 dashboards\n+ sources page",fillcolor="#EDF3FC",style="rounded,filled"]; report [label="FINAL REPORT\ndocs/report",style="rounded,filled"];}
+ gold -> tb [label="Gold extract"]; tb -> report;
 }

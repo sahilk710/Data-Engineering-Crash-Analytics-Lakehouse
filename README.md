@@ -1,12 +1,12 @@
 # Multi-City Traffic Crash Analytics Lakehouse
 
-![Databricks](https://img.shields.io/badge/Databricks-Free%20Edition-FF3621?logo=databricks&logoColor=white) ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Apache Spark](https://img.shields.io/badge/PySpark-E25A1C?logo=apachespark&logoColor=white) ![Delta Lake](https://img.shields.io/badge/Delta%20Lake-003366) ![DQX](https://img.shields.io/badge/DQX-0.17.2-64748B) ![SQL](https://img.shields.io/badge/SQL-336791) ![Tableau](https://img.shields.io/badge/Tableau-Planned-E97627) ![Power BI](https://img.shields.io/badge/Power%20BI-Planned-F2C811) ![Graphviz](https://img.shields.io/badge/Graphviz-Diagrams-555555)
+![Databricks](https://img.shields.io/badge/Databricks-Free%20Edition-FF3621?logo=databricks&logoColor=white) ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Apache Spark](https://img.shields.io/badge/PySpark-E25A1C?logo=apachespark&logoColor=white) ![Delta Lake](https://img.shields.io/badge/Delta%20Lake-003366) ![DQX](https://img.shields.io/badge/DQX-0.17.2-64748B) ![SQL](https://img.shields.io/badge/SQL-336791) ![Tableau](https://img.shields.io/badge/Tableau-Dashboards-E97627) ![Navicat](https://img.shields.io/badge/Navicat-Data%20Model-2F6DB5) ![Graphviz](https://img.shields.io/badge/Graphviz-Diagrams-555555)
 
-An end-to-end data engineering lakehouse that integrates **3.04 million traffic crash records** from New York, Chicago and Austin into a governed, validated dimensional model for comparative road-safety analytics. The pipeline preserves the original data, harmonizes incompatible city reporting conventions, applies data-quality rules, and produces a shared analytical foundation for planned Tableau and Power BI dashboards.
+An end-to-end data engineering lakehouse that integrates **3.04 million traffic crash records** from New York, Chicago and Austin into a governed, validated dimensional model for comparative road-safety analytics. The pipeline preserves the original data, harmonizes incompatible city reporting conventions, applies data-quality rules, and answers ten road-safety questions in one Tableau workbook built on the Gold star schema.
 
 **Course:** DAMG 7370 · Northeastern University · Fall 2026  
 **Team:** [Sahil Kasliwal](https://github.com/sahilk710) · [Deep Prajapati](https://github.com/deep25lelouch)  
-**Status:** Bronze, Silver and Gold notebooks implemented and run (batches of December 11–12, 2026, Boston time). Gold was revised on December 12 to match the brief's Phase 4 design and checks (full-range fact, `dim_time`, factor groups, bridge coverage). BI, orchestration and final report pending.
+**Status:** Complete for submission (December 13, 2026). Bronze, Silver and Gold notebooks run end to end with every check passing; the Gold model is designed in Navicat; the Tableau workbook answers all ten business questions; the final report is in [`docs/report/`](docs/report/). A Databricks Job for one-click reruns is optional and not yet built (see [Orchestration](#orchestration)).
 
 ## Engineering highlights
 
@@ -24,7 +24,7 @@ An end-to-end data engineering lakehouse that integrates **3.04 million traffic 
 | Injuries / deaths, 2015–2023 view | 733,123 / 4,126 |
 | Fatal crashes, 2015–2023 view | 3,925 |
 
-> These are dataset and execution metrics, not claims of measured performance improvement. Passing the implemented checks does not establish that every assignment requirement has been met; see [limitations and completion checklist](#limitations-and-completion-checklist).
+> These are dataset and execution metrics, not claims of measured performance improvement. Assumptions and known data limits are listed under [Business intelligence](#business-intelligence).
 
 ## Contents
 
@@ -35,9 +35,9 @@ An end-to-end data engineering lakehouse that integrates **3.04 million traffic 
 - [Pipeline implementation](#pipeline-implementation)
 - [Gold dimensional model](#gold-dimensional-model)
 - [Data quality and reconciliation](#data-quality-and-reconciliation)
-- [Business intelligence](#business-intelligence-planned)
+- [Business intelligence](#business-intelligence)
 - [Repository and execution](#repository-structure)
-- [Limitations and completion checklist](#limitations-and-completion-checklist)
+- [Orchestration](#orchestration) and [final report](#final-report)
 
 ## Business problem
 
@@ -49,15 +49,15 @@ The project aims to establish a single, explainable data model that:
 - standardizes the meaning, not only the names, of common attributes;
 - separates critical data defects from noncritical missing information;
 - supports consistent analysis across complete calendar years;
-- serves both BI tools from the same Gold tables, avoiding conflicting business logic.
+- serves BI from one set of Gold tables, avoiding conflicting business logic.
 
 ## Architecture
 
 ![End-to-end lakehouse architecture](docs/diagrams/architecture.svg)
 
-*Solid arrows represent the implemented processing path. Dashed downstream BI/report paths are planned; dashed audit and exclusion paths represent supporting flows.*
+*Solid arrows represent the processing path from source files to the Tableau workbook and report; dashed arrows are audit logging and the BI year filter.*
 
-The Medallion Architecture separates ingestion (Bronze), data harmonization and validation (Silver), and dimensional analytics (Gold). Gold stays in Databricks (Unity Catalog Delta tables) rather than being copied to Snowflake: the data never leaves the governed catalog, the ops audit trail covers every layer, and both BI tools connect to the same tables. The `ops` schema captures execution and quality evidence across layers.
+The Medallion Architecture separates ingestion (Bronze), data harmonization and validation (Silver), and dimensional analytics (Gold). Gold stays in Databricks (Unity Catalog Delta tables) rather than being copied to Snowflake: the data never leaves the governed catalog, the ops audit trail covers every layer, and Tableau reads the same governed tables. The `ops` schema captures execution and quality evidence across layers.
 
 ## Technology stack
 
@@ -74,9 +74,9 @@ The Medallion Architecture separates ingestion (Bronze), data harmonization and 
 | pandas / openpyxl | Read the Excel mapping workbook as text |
 | Git / GitHub | Version control, notebook collaboration and reproducibility |
 | Graphviz | Architecture and dimensional-model diagrams; editable DOT source included |
-| Tableau | Planned interactive road-safety dashboard (Sahil) |
-| Microsoft Power BI | Planned interactive road-safety dashboard (Deep) |
-| Databricks Jobs | Planned dependency-based notebook orchestration |
+| Navicat | Gold dimensional model (`docs/model/`), reverse-engineered from the DDL |
+| Tableau Desktop | One workbook with 12 views on 4 dashboards plus a sources and assumptions page |
+| Databricks Jobs | Optional one-click orchestration of notebooks 00–09 (not yet built) |
 
 ## Source data
 
@@ -245,22 +245,24 @@ Silver unified = Gold fact_crash (one fact row per validated crash)
 
 `ops.check_results` records expected/actual results by batch. `ops.pipeline_runs` tracks notebook runs and statuses. Failed attempts remain part of the audit trail. Full-refresh writes are intentional for reproducible derived tables; pre-write schema/count assertions and post-write reconciliation reduce replacement risk. Raw/Bronze remain the source of truth.
 
-## Business intelligence (planned)
+## Business intelligence
 
-Both workbooks read the same Gold tables and follow the shared rules in [`bi/README.md`](bi/README.md). The ten questions come from the course brief; year views filter `dim_date.is_analysis_year` (2015–2023) and cities are compared with rates, shares or indexes.
+One Tableau workbook, [`bi/Crash_Analytics_Dashboard.twbx`](bi/) (PDF export: [`bi/Crash_Analytics_Dashboard.pdf`](bi/)), answers the ten questions from the Gold tables only. It holds 12 views on 4 dashboards (trends and severity; when; why; where and speed) plus a final page with sources, limits and three assumptions. Every number below was cross-checked against an independent query of the Gold extract.
 
-| # | Business question | Gold fields |
+| # | Business question | Finding |
 |---|---|---|
-| 1 | Annual crash counts 2015–2023 per city, and 2020 | `fact_crash` count by `dim_date.year`, `dim_city.city_name`; index 2019 = 100 in BI |
-| 2 | Share of crashes with an injury or a death | `dim_severity.severity_group` (Unknown is mostly Chicago and Austin) |
-| 3 | People killed per year and per 1,000 crashes | `SUM(persons_killed)` and `1000 * SUM(persons_killed) / COUNT(crash_key)` |
-| 4 | Day of week by hour, and fatal crashes | `dim_date.day_name` x `dim_time.hour_24`, severity filter |
-| 5 | Riskiest months | monthly share of yearly total by `dim_date.month`, full years only |
-| 6 | Top 10 contributing factors per city | bridge + `dim_factor` where `is_informative`, `COUNT(DISTINCT crash_key)` |
-| 7 | Factor groups with the highest injury or fatal share | bridge + `factor_group` + `severity_group`; hide groups under 500 crashes |
-| 8 | When alcohol or drug crashes happen, weekday vs weekend | bridge, `factor_group = 'Alcohol / Drugs'`, `dim_time.hour_24`, `dim_date.is_weekend` |
-| 9 | Where crashes concentrate | `latitude`/`longitude` (nulls cannot be plotted), `street_name`, NYC `borough` |
-| 10 | Speed limit bands vs fatal share | `speed_limit` bands for Chicago and Austin (New York has no speed data) |
+| 1 | Annual crashes 2015–2023, and 2020 (index 2019 = 100) | 2020 fell to 53 (New York), 78 (Chicago), 74 (Austin); by 2023 Chicago recovered to 94, Austin 77, New York kept falling to 46 |
+| 2 | Share of crashes with an injury or a death | Austin 44.2%, New York 23.9%, Chicago 14.7% |
+| 3 | People killed per year and per 1,000 crashes | Deaths did not fall with crash counts; New York rose from 1.15 (2019) to 2.84 (2023) per 1,000 crashes; Austin is highest every year (peak 8.66 in 2021) |
+| 4 | Day of week by hour, and fatal crashes | All crashes peak Friday 4–5pm; fatal crashes peak Sunday 1–4am |
+| 5 | Riskiest months | May to October above winter in Chicago and New York; October high in all three |
+| 6 | Top 10 contributing factors per city | Driver Inattention leads New York and Austin; Failing to Yield leads Chicago |
+| 7 | Factor groups with the highest injury or fatal share | Pedestrian or cyclist actions 75.5%, then disregarded traffic controls 37.8% |
+| 8 | Alcohol or drug crashes, weekday vs weekend | Weekdays peak at 11pm; weekends peak at 3–4am |
+| 9 | Where crashes concentrate | Belt Parkway, Western Ave and IH0035 top their cities; 33.6% of New York crashes have no borough |
+| 10 | Speed limit bands vs fatal share | Austin rises from 0.23% (20 mph or less) to 0.84% (51+); Chicago rises to 0.39% at 41–50 |
+
+Assumptions used in every view: (1) year views use 2015–2023 and Chicago starts in 2018, because its source covers only some police districts until September 2017; (2) crash times of exactly 00:00 are treated as unknown and excluded from the hour views; (3) a crash counts once per contributing factor, so factor totals exceed crash counts. Field choices and the rules each view follows are in [`bi/README.md`](bi/README.md).
 
 Validation query for dashboard totals (2015–2023 view):
 
@@ -309,9 +311,10 @@ Data-Engineering-Crash-Analytics-Lakehouse/
 │   ├── 07_dimensions
 │   ├── 08_facts
 │   └── 09_gold_verification
-├── orchestration/           # Planned Job configuration
-├── bi/                      # Planned Tableau and Power BI artifacts
+├── orchestration/           # Databricks Job design (optional)
+├── bi/                      # Tableau workbook (.twbx) and dashboard PDF
 ├── docs/                    # Model, design decisions and final report
+│   ├── report/              # Final report (PDF)
 │   ├── diagrams/            # Architecture diagram (Graphviz DOT + SVG + PNG)
 │   └── model/               # Navicat model (.ndm2), DDL (.sql, .db), exported diagram (.svg, .pdf)
 └── README.md
@@ -327,9 +330,9 @@ Notebook names are shown without file extensions. Existing folder READMEs and no
 4. Run `01_raw_to_parquet` and `02_parquet_to_bronze` in order. Confirm Bronze reconciliation before proceeding.
 5. Run Silver notebooks `03` through `06` in order. Each loads shared configuration via `%run ../config/project_config`. Verify DQX dependencies and check outputs.
 6. Run Gold notebooks `07` through `09` in order. Verify all run/check records and final counts.
-7. After BI integration is implemented, connect Tableau and Power BI to Gold using supported authentication and workspace permissions.
+7. Open `bi/Crash_Analytics_Dashboard.twbx` in Tableau Desktop 2026.1 or newer; it carries a Gold extract. To refresh it, connect to the workspace's SQL warehouse with the Databricks connector (Databricks ODBC driver required) and refresh the extract.
 
-The notebooks pin DQX 0.17.2 (`%pip install databricks-labs-dqx==0.17.2`). Full pipeline execution on a fresh workspace and actual BI connectivity remain to be confirmed. Never commit access tokens, cloud credentials or local secrets to GitHub.
+The notebooks pin DQX 0.17.2 (`%pip install databricks-labs-dqx==0.17.2`). The full pipeline ran top to bottom on December 13, 2026, and Tableau connected to Gold through the Serverless Starter SQL warehouse. Never commit access tokens, cloud credentials or local secrets to GitHub.
 
 ### Regenerate the architecture diagram
 
@@ -340,13 +343,13 @@ dot -Tsvg docs/diagrams/architecture.dot -o docs/diagrams/architecture.svg
 dot -Tpng -Gdpi=120 docs/diagrams/architecture.dot -o docs/diagrams/architecture.png
 ```
 
-## Orchestration (planned)
+## Orchestration
 
-Create a Databricks Job with dependencies `00 → 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09`. Ensure downstream tasks do not run after a failed quality gate, capture execution identifiers in ops, and verify a full rerun without duplicate accumulation. Consider serializing overlapping runs because derived tables use full-refresh writes. Actual Job configuration and Free Edition feasibility are not yet verified.
+Not required by the brief and not yet built. The design is a Databricks Job with one task per notebook, `00 → 01 → … → 09`, on serverless compute. Each notebook ends with `assert failed == 0`, so the Job stops at the first failed check and later layers are never rebuilt from bad input. Because derived tables use full-refresh writes, a rerun after new source files land rebuilds every layer and re-runs every check; overlapping runs should be serialized (max concurrent runs = 1). See [`orchestration/README.md`](orchestration/README.md).
 
-## Final report (planned)
+## Final report
 
-Prepare the course's requested 2–3 page report with supporting model and validation evidence in `docs/`. Suggested structure: business objective and source limitations; architecture and dimensional model; Silver transformations and DQX decisions; SCD rationale and reconciliation results; dashboard findings and limitations. Include the mapping change log, diagram, and key check outputs as supporting material. Do not claim dashboard findings before the workbooks have been validated.
+The 2–3 page report is [`docs/report/Final_Report.pdf`](docs/report/). It covers the pipeline and reconciliation, the dimensional model and the five design answers, the DQX rules (including the two own rules), the choice to keep Gold in Databricks, the findings for all ten questions, and the three key assumptions, with the Navicat model and dashboards in an appendix.
 
 
 

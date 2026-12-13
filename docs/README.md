@@ -9,4 +9,4 @@
 - `design_answers.md`: the Gold model spec (tables, columns, types, keys) and the five Phase 1 design answers
 - DQX profile findings per city and the custom rules with their justification
 - Factor mapping gap analysis, factor group assignment and change log
-- Final report (2 to 3 pages): choices, issues, assumptions
+- `report/Final_Report.pdf`: the 2 to 3 page final report (choices, DQX rules, findings, assumptions), with the model and dashboards in an appendix
