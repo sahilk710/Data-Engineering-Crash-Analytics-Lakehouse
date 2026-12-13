@@ -6,7 +6,7 @@ An end-to-end data engineering lakehouse that integrates **3.04 million traffic 
 
 **Course:** DAMG 7370 · Northeastern University · Fall 2026  
 **Team:** [Sahil Kasliwal](https://github.com/sahilk710) · [Deep Prajapati](https://github.com/deep25lelouch)  
-**Status:** Bronze, Silver and Gold notebooks implemented and run; BI, orchestration and final report pending. Results below reflect the supplied December 11, 2026 execution records (Boston time).
+**Status:** Bronze, Silver and Gold notebooks implemented and run (batches of December 11–12, 2026, Boston time). Gold was revised on December 12 to match the brief's Phase 4 design and checks (full-range fact, `dim_time`, factor groups, bridge coverage). BI, orchestration and final report pending.
 
 ## Engineering highlights
 
@@ -16,13 +16,13 @@ An end-to-end data engineering lakehouse that integrates **3.04 million traffic 
 | Validated Silver crash records | 3,039,081 |
 | Quarantined records retained for investigation | 1,819 |
 | Silver retention rate | 99.94% |
-| Gold crash facts (2015–2023) | 2,472,904 |
-| Distinct crash-factor associations | 2,424,473 |
-| Gold dimensions | 4 |
-| Silver validation checks passed | 152 / 152 |
-| Gold validation checks passed | 68 / 68 |
-| Injuries / deaths in Gold analysis window | 733,123 / 4,126 |
-| Fatal crashes in Gold analysis window | 3,925 |
+| Gold crash facts (`fact_crash` = Silver unified) | 3,039,081 |
+| Crashes in the 2015–2023 BI view | 2,472,904 |
+| Gold dimensions | 5 (date, time, city, severity, factor) |
+| Silver validation checks | 169 (03: 24, 04: 19, 05: 47, 06: 79) |
+| Gold validation checks | 117 (07: 29, 08: 46, 09: 42) |
+| Injuries / deaths, 2015–2023 view | 733,123 / 4,126 |
+| Fatal crashes, 2015–2023 view | 3,925 |
 
 > These are dataset and execution metrics, not claims of measured performance improvement. Passing the implemented checks does not establish that every assignment requirement has been met; see [limitations and completion checklist](#limitations-and-completion-checklist).
 
@@ -57,7 +57,7 @@ The project aims to establish a single, explainable data model that:
 
 *Solid arrows represent the implemented processing path. Dashed downstream BI/report paths are planned; dashed audit and exclusion paths represent supporting flows.*
 
-The Medallion Architecture separates ingestion (Bronze), data harmonization and validation (Silver), and dimensional analytics (Gold). Gold remains in Databricks rather than being exported to a separate warehouse. The `ops` schema captures execution and quality evidence across layers.
+The Medallion Architecture separates ingestion (Bronze), data harmonization and validation (Silver), and dimensional analytics (Gold). Gold stays in Databricks (Unity Catalog Delta tables) rather than being copied to Snowflake: the data never leaves the governed catalog, the ops audit trail covers every layer, and both BI tools connect to the same tables. The `ops` schema captures execution and quality evidence across layers.
 
 ## Technology stack
 
@@ -116,10 +116,10 @@ The original files are provided through the course and are not stored in Git. Up
 | Notebook | Implementation | Passed checks |
 |---|---|---:|
 | `03_data_profiling` | Full-source DQX profiling with explicit row limits, plus PySpark verification | 24 |
-| `04_factor_mapping` | Normalize aliases, verify source categories, write a unique city-specific lookup | 14 |
-| `05_standardize` | Harmonize three schemas, timestamps, casualty counts, severity and factor arrays | 44 |
-| `06_silver_dqx_merge` | Apply DQX, split errors and warnings, union city tables and reconcile outputs | 70 |
-| **Total** | | **152** |
+| `04_factor_mapping` | Normalize aliases, verify source categories, apply 8 documented corrections, write a unique city-specific lookup | 19 |
+| `05_standardize` | Harmonize three schemas, timestamps, casualty counts, severity, factor arrays and Chicago's date-estimated flag | 47 |
+| `06_silver_dqx_merge` | Apply DQX (8 error + 8 warning rules, 2 of them our own), split, union and reconcile | 79 |
+| **Total** | | **169** |
 
 #### Profiling and factor mapping
 
@@ -133,7 +133,20 @@ The supplied 85-row workbook becomes a 166-row `silver.factor_lookup` (85 Austin
 | Chicago factor occurrence coverage | 100% (1,635,446 / 1,635,446) |
 | Lookup rows | 166 |
 
-Occurrence coverage differs from distinct-category coverage; frequent unmapped NYC labels make factor comparisons particularly sensitive to missing information. The supplied code 42 association (`Drugs (illegal)` → `Fire in Vehicle`) is a documented semantic inconsistency, not silently corrected.
+Occurrence coverage differs from distinct-category coverage; frequent unmapped NYC labels make factor comparisons particularly sensitive to missing information.
+
+**Mapping corrections.** The workbook's New York column files eight NYC values under codes whose descriptions state a different cause. Each is re-pointed to the existing workbook code that states the same cause, and every change is written to `silver.factor_mapping_changes`. Corrected values stay mapped, so coverage and crash counts do not change.
+
+| NYC value | Workbook code | Corrected code |
+|---|---|---|
+| Drugs (illegal) | 42 Fire in Vehicle | 68 Intoxicated - Drug |
+| Failure to Yield Right-of-Way | 23 Failed to Drive in Single Lane | 126 FAILING TO YIELD RIGHT-OF-WAY |
+| Passenger Distraction | 59 Pedestrian FTYROW to Vehicle | 19 Distraction in Vehicle |
+| Other Electronic Device | 78 Failed to slow or move over for emergency lights | 123 DISTRACTION - OTHER ELECTRONIC DEVICE |
+| Using On Board Navigation Device | 78 (same cell) | 123 DISTRACTION - OTHER ELECTRONIC DEVICE |
+| Passing Too Closely | 58 Passed on Shoulder | 53 Overtake and Pass Insufficient Clearance |
+| Unsafe Lane Changing | 65 Turned Improperly - Wrong Lane | 4 Changed Lane when Unsafe |
+| Shoulders Defective/Improper | 79 Drove on improved shoulder | 130 Pavement Defective |
 
 #### City-specific standardization
 
@@ -149,7 +162,7 @@ Occurrence coverage differs from distinct-category coverage; frequent unmapped N
 
 `crash_key` combines the city prefix with the source identifier (e.g., `NYC_4455765`). Timestamps use tolerant parsing and local-clock semantics (`TIMESTAMP_NTZ`). Invalid speed and coordinate values are normalized to null and flagged, rather than treated as real measurements. Factor arrays preserve multiple mapped contributing factors at the one-crash grain. City-specific fields unavailable at source remain unavailable rather than being imputed as zero.
 
-The three intermediate `std_*_crashes` tables use a common 13-column schema. All 3,040,900 rows survive standardization, and zero parsed crash timestamps are null in the reported run.
+The three intermediate `std_*_crashes` tables use a common 15-column schema (including `street_name` and Chicago's `date_estimated`). All 3,040,900 rows survive standardization, and zero parsed crash timestamps are null in the reported run.
 
 #### DQX quality gate
 
@@ -163,18 +176,23 @@ A five-row smoke test verifies the installed DQX behavior before running on the 
 | `casualties_non_negative` | Quarantine impossible casualty values |
 | `deaths_are_fatal` | Quarantine inconsistent fatal severity |
 
-Warnings retain the crash and record boolean flags: `warn_invalid_coords`, `warn_invalid_speed`, `warn_unmapped_primary`, `warn_empty_factor_codes`, and `warn_missing_borough`. Speed warnings apply only to Chicago/Austin; borough warnings apply only to NYC. Quarantine retains DQX error/warning arrays for diagnosis. No crash is permanently removed by this quality gate.
+Warnings retain the crash and record boolean flags: `warn_invalid_coords`, `warn_coords_outside_city`, `warn_invalid_speed`, `warn_unmapped_primary`, `warn_empty_factor_codes`, `warn_missing_borough`, `warn_midnight_time` and `warn_date_estimated`. Speed warnings apply only to Chicago/Austin; borough warnings only to NYC; the estimated-date warning only to Chicago. The counts of the three newest flags are recounted with plain Spark and must equal the DQX totals.
+
+| Own rule (from profiling) | Level | Evidence | Why it matters |
+|---|---|---|---|
+| `time_not_midnight`: time is exactly 00:00:00 | warn | raw files: NYC 20,754, Chicago 2,100, Austin 175; far above any other single minute | a default time, not a real one; hour views (questions 4 and 8) can exclude it |
+| `date_not_estimated`: Chicago `CRASH_DATE_EST_I` = 'Y' | warn | DQX profiler proposed a rule on this column; 53,267 Chicago crashes | the police estimated the date/time, which weakens day and hour analysis | Quarantine retains DQX error/warning arrays for diagnosis. No crash is permanently removed by this quality gate.
 
 ### 07–09 — Gold: model and verify
 
 | Notebook | Implementation | Passed checks |
 |---|---|---:|
-| `07_dimensions` | Generate four conformed dimensions with Unknown members | 20 |
-| `08_facts` | Filter complete years, resolve keys, build crash fact and distinct factor bridge | 28 |
-| `09_gold_verification` | Verify lineage counts, measures, relationships and sample analytical joins | 20 |
-| **Total** | | **68** |
+| `07_dimensions` | Generate five dimensions with Unknown members: calendar 2012–2024, 24 hours, severity, factor (with groups), city | 29 |
+| `08_facts` | Resolve keys for every unified crash, build `fact_crash` and the factor bridge with full coverage | 42 |
+| `09_gold_verification` | Re-prove the brief's five Gold checks (row count, totals per city, orphans, uniqueness, coverage) and the BI star joins | 42 |
+| **Total** | | **113** |
 
-Gold uses 2015–2023 to avoid comparing incomplete opening/closing years. The 566,177 valid out-of-window records remain available in Silver. The fact preserves casualty measures and assigns dimension keys, using broadcast joins for small dimensions where appropriate. No performance benchmark is claimed.
+`fact_crash` holds every validated crash, as the brief's row-count check requires (`fact_crash` rows = `silver.crash_unified` rows). The "use 2015 to 2023 for year views" rule is applied in BI through `dim_date.is_analysis_year`, so partial first years and the three-month 2024 fragment stay queryable without distorting year comparisons. `08_facts` proves that this filter reproduces the previously verified 2015–2023 figures exactly (2,472,904 crashes, 733,123 injured, 4,126 killed, 3,925 fatal crashes). Small dimensions are broadcast in joins. No performance benchmark is claimed.
 
 ## Gold dimensional model
 
@@ -182,85 +200,79 @@ Gold uses 2015–2023 to avoid comparing incomplete opening/closing years. The 5
 
 | Table | Grain | Rows | Purpose |
 |---|---|---:|---|
-| `dim_date` | One calendar day or Unknown | 3,288 | Complete 2015–2023 calendar (3,287 days + Unknown) |
+| `dim_date` | One calendar day or Unknown | 4,750 | Complete 2012–2024 calendar (4,749 days + Unknown); `is_analysis_year` marks 2015–2023 |
+| `dim_time` | One hour of the day or Unknown | 25 | Hours 0–23 from the parsed timestamp, `hour_label`, `day_part` |
 | `dim_city` | One city or Unknown | 4 | NYC, Chicago, Austin |
-| `dim_severity` | One severity member | 7 | Detailed severity and common severity group |
-| `dim_factor` | One reference code or UNMAPPED | 86 | 85 standardized codes + Unknown |
-| `fact_crashes` | One crash | 2,472,904 | Event measures and dimensional keys |
-| `bridge_crash_factor` | One distinct mapped crash-factor pair | 2,424,473 | Many-to-many contributing factors |
+| `dim_severity` | One severity member | 7 | Detailed severity and the brief's four-level `severity_group` |
+| `dim_factor` | One reference code or UNMAPPED | 86 | 85 workbook codes + Unknown, with `factor_group` (13 groups) and `is_informative` |
+| `fact_crash` | One crash | 3,039,081 | Event measures and dimensional keys |
+| `bridge_crash_factor` | One distinct crash-factor pair | see `ops.check_results` | Many-to-many contributing factors; a crash with no mapped factor has one `-1` row |
 
-`crash_key` is a degenerate dimension retained directly in the fact. `date_key`, `city_key`, `severity_key` and `primary_factor_key` reference their corresponding dimensions. The same factor dimension serves two analytical roles: primary factor and all contributing factors through the bridge. Relationships shown are logical; validation checks establish key integrity rather than implying physical constraint enforcement.
+`crash_key` is a degenerate dimension retained directly in the fact. `date_key`, `time_key`, `city_key`, `severity_key` and `primary_factor_key` reference their dimensions. The same factor dimension serves two roles: primary factor on the fact and all contributing factors through the bridge. Relationships are logical; `09_gold_verification` proves key integrity rather than relying on physical constraints.
+
+`factor_group` is a documented team grouping of the 85 workbook codes by their workbook description (for example Alcohol / Drugs = codes 45, 67, 68). It adds no data to any crash. `is_informative` is false for code 101 ("other", where Chicago's `NOT APPLICABLE` maps), code 132 (`UNABLE TO DETERMINE`) and the Unknown member, so factor rankings can exclude them.
 
 ### Unknown members and SCD strategy
 
-Each dimension contains a `-1` Unknown member, preventing missing dimension keys from silently excluding a fact during an inner join. This convention applies to dimension keys, not casualty measurements or coordinates. In the current Gold fact, 656,353 primary factor keys are Unknown.
+Each dimension contains a `-1` Unknown member, preventing missing dimension keys from silently excluding a fact during an inner join. This convention applies to dimension keys, not casualty measurements or coordinates. In the 2015–2023 view, 656,353 primary factor keys are Unknown.
 
 **SCD Type 1** is the chosen strategy for mutable reference descriptions: corrections replace earlier descriptions while preserving stable keys. The source is a single historical reference snapshot, with no business-effective dates for Type 2 versions. Calendar attributes are immutable (Type 0-like). Current notebooks rebuild deterministic reference tables; a separately tested incremental SCD merge is not claimed. Delta version history and the mapping change log serve technical audit purposes, not Type 2 business history.
 
 ### Bridge design and aggregation safety
 
-Exploding factor arrays yields 2,801,353 elements; deduplicating repeated `(crash_key, factor_key)` combinations yields 2,424,473 associations. 1,843,814 fact crashes have at least one mapped factor. Use `COUNT(DISTINCT crash_key)` for factor-based crash counts and the fact table for total injuries/deaths. A naive fact-to-bridge join can multiply additive casualty measures. The present bridge covers mapped factors only; Unknown bridge coverage remains a completion item.
+Factor arrays are exploded and repeated `(crash_key, factor_key)` combinations are deduplicated: the same code listed twice for one crash is one contribution. A crash with no mapped factor gets exactly one `(crash_key, -1)` row, so every crash has at least one bridge row (the brief's coverage check) and no crash carries both `-1` and a real factor. In the 2015–2023 view, 1,843,814 crashes have at least one mapped factor (2,424,473 mapped pairs before the 04 corrections; the corrected count is logged as `window_bridge_mapped_pairs`). Use `COUNT(DISTINCT crash_key)` for factor-based crash counts and the fact table alone for injuries/deaths: joining fact to bridge and then summing multiplies a crash's casualties by its number of factors.
 
 ## Data quality and reconciliation
 
-| City | Bronze | Silver unified | Quarantine | Gold fact | Outside Gold window |
+| City | Bronze | Silver unified | Quarantine | Gold `fact_crash` | of which 2015–2023 |
 |---|---:|---:|---:|---:|---:|
-| NYC | 2,075,427 | 2,075,390 | 37 | 1,545,466 | 529,924 |
-| Chicago | 817,723 | 815,943 | 1,780 | 792,870 | 23,073 |
-| Austin | 147,750 | 147,748 | 2 | 134,568 | 13,180 |
-| **Total** | **3,040,900** | **3,039,081** | **1,819** | **2,472,904** | **566,177** |
+| NYC | 2,075,427 | 2,075,390 | 37 | 2,075,390 | 1,545,466 |
+| Chicago | 817,723 | 815,943 | 1,780 | 815,943 | 792,870 |
+| Austin | 147,750 | 147,748 | 2 | 147,748 | 134,568 |
+| **Total** | **3,040,900** | **3,039,081** | **1,819** | **3,039,081** | **2,472,904** |
 
 ```text
 Bronze = Silver unified + quarantine
 3,040,900 = 3,039,081 + 1,819
 
-Silver unified = Gold fact + outside analysis window
-3,039,081 = 2,472,904 + 566,177
-
-Bronze = Gold fact + outside analysis window + quarantine
-3,040,900 = 2,472,904 + 566,177 + 1,819
+Silver unified = Gold fact_crash (one fact row per validated crash)
+3,039,081 = 3,039,081
 ```
 
-Gold verification reported zero orphan keys, zero duplicate bridge pairs and exact preservation of Silver-window injury and death totals. A sample city/severity star join reproduced the fact count. Quarantine errors were missing casualty measures. Warnings may overlap; they are not disjoint counts.
+`09_gold_verification` re-proves the brief's five Gold checks on the live tables: row count per city, injured and killed totals per city (Gold = Silver), zero orphan fact or bridge keys, unique dimension keys and bridge pairs, and full bridge coverage. A star join through all five dimensions keeps every fact row. Quarantine errors were missing casualty measures. Warnings may overlap; they are not disjoint counts.
 
 `ops.check_results` records expected/actual results by batch. `ops.pipeline_runs` tracks notebook runs and statuses. Failed attempts remain part of the audit trail. Full-refresh writes are intentional for reproducible derived tables; pre-write schema/count assertions and post-write reconciliation reduce replacement risk. Raw/Bronze remain the source of truth.
 
 ## Business intelligence (planned)
 
-Both BI workbooks will use the same Gold model and common metric definitions. The planned questions below are candidate dashboard coverage, to be aligned with the professor's exact ten questions before submission.
+Both workbooks read the same Gold tables and follow the shared rules in [`bi/README.md`](bi/README.md). The ten questions come from the course brief; year views filter `dim_date.is_analysis_year` (2015–2023) and cities are compared with rates, shares or indexes.
 
-| Proposed analytical question | Visualization / measure |
-|---|---|
-| How do annual crash volumes change by city? | Yearly trend lines |
-| Which months or weekdays have the most crashes? | Calendar or heatmap |
-| What is the distribution of severity by city? | Stacked bars using `severity_group` |
-| Which city has the highest fatal-crash share? | Fatal crashes / total recorded crashes |
-| How do injury and death totals compare? | KPI cards and grouped bars |
-| What are the most common primary factors? | Ranked bar chart, including Unknown |
-| Which factors are associated with the most distinct crashes? | Bridge-based distinct counts |
-| How do factors vary by city? | City-factor heatmap with coverage context |
-| Where are geographic crash hotspots? | Coordinate-based map, valid locations only |
-| How does severity vary by posted speed limit? | Chicago/Austin comparison; NYC excluded for this measure |
+| # | Business question | Gold fields |
+|---|---|---|
+| 1 | Annual crash counts 2015–2023 per city, and 2020 | `fact_crash` count by `dim_date.year`, `dim_city.city_name`; index 2019 = 100 in BI |
+| 2 | Share of crashes with an injury or a death | `dim_severity.severity_group` (Unknown is mostly Chicago and Austin) |
+| 3 | People killed per year and per 1,000 crashes | `SUM(persons_killed)` and `1000 * SUM(persons_killed) / COUNT(crash_key)` |
+| 4 | Day of week by hour, and fatal crashes | `dim_date.day_name` x `dim_time.hour_24`, severity filter |
+| 5 | Riskiest months | monthly share of yearly total by `dim_date.month`, full years only |
+| 6 | Top 10 contributing factors per city | bridge + `dim_factor` where `is_informative`, `COUNT(DISTINCT crash_key)` |
+| 7 | Factor groups with the highest injury or fatal share | bridge + `factor_group` + `severity_group`; hide groups under 500 crashes |
+| 8 | When alcohol or drug crashes happen, weekday vs weekend | bridge, `factor_group = 'Alcohol / Drugs'`, `dim_time.hour_24`, `dim_date.is_weekend` |
+| 9 | Where crashes concentrate | `latitude`/`longitude` (nulls cannot be plotted), `street_name`, NYC `borough` |
+| 10 | Speed limit bands vs fatal share | `speed_limit` bands for Chicago and Austin (New York has no speed data) |
 
-### Shared dashboard design
-
-- Common city colors: NYC `#2F6DB5`, Chicago `#E8833A`, Austin `#2A9D8F`.
-- Shared 2015–2023 filter, severity groups and denominator definitions.
-- Show missing-data/factor coverage alongside results and distinguish counts from proportions. Exposure-based road-safety risk requires population or traffic-volume denominators not provided here.
-- Avoid summing casualties after expanding the bridge. Display overlapping factor categories honestly.
-- Planned deliverables: Tableau workbook (Sahil), Power BI workbook (Deep), dashboard screenshots and documented calculation definitions under `bi/`.
-
-Example query for validating dashboard totals:
+Validation query for dashboard totals (2015–2023 view):
 
 ```sql
 SELECT c.city_name,
        s.severity_group,
-       COUNT(*) AS crash_count,
+       COUNT(*)               AS crash_count,
        SUM(f.persons_injured) AS persons_injured,
-       SUM(f.persons_killed) AS persons_killed
-FROM crash_lakehouse.gold.fact_crashes f
-JOIN crash_lakehouse.gold.dim_city c ON f.city_key = c.city_key
+       SUM(f.persons_killed)  AS persons_killed
+FROM crash_lakehouse.gold.fact_crash f
+JOIN crash_lakehouse.gold.dim_city     c ON f.city_key = c.city_key
 JOIN crash_lakehouse.gold.dim_severity s ON f.severity_key = s.severity_key
+JOIN crash_lakehouse.gold.dim_date     d ON f.date_key = d.date_key
+WHERE d.is_analysis_year
 GROUP BY c.city_name, s.severity_group;
 ```
 
@@ -271,8 +283,8 @@ GROUP BY c.city_name, s.severity_group;
 | Catalog | `crash_lakehouse` |
 | Volume | `crash_lakehouse.bronze.landing` (`raw/`, `parquet/`) |
 | Bronze | `nyc_crashes`, `chicago_crashes`, `austin_crashes`, `factor_mapping` |
-| Silver | `factor_lookup`, `std_nyc_crashes`, `std_chicago_crashes`, `std_austin_crashes`, `crash_unified`, `crash_quarantine` |
-| Gold | `dim_date`, `dim_city`, `dim_severity`, `dim_factor`, `fact_crashes`, `bridge_crash_factor` |
+| Silver | `factor_lookup`, `factor_mapping_changes`, `std_nyc_crashes`, `std_chicago_crashes`, `std_austin_crashes`, `crash_unified`, `crash_quarantine` |
+| Gold | `dim_date`, `dim_time`, `dim_city`, `dim_severity`, `dim_factor`, `fact_crash`, `bridge_crash_factor` |
 | Ops | `check_results`, `pipeline_runs` |
 
 ## Repository structure
@@ -314,7 +326,7 @@ Notebook names are shown without file extensions. Existing folder READMEs and no
 6. Run Gold notebooks `07` through `09` in order. Verify all run/check records and final counts.
 7. After BI integration is implemented, connect Tableau and Power BI to Gold using supported authentication and workspace permissions.
 
-The execution records used DQX 0.17.2. For reproducibility, pin and test that version before final submission; the existing notebooks may use an unpinned installation. Full pipeline execution on a fresh workspace and actual BI connectivity remain to be confirmed. Never commit access tokens, cloud credentials or local secrets to GitHub.
+The notebooks pin DQX 0.17.2 (`%pip install databricks-labs-dqx==0.17.2`). Full pipeline execution on a fresh workspace and actual BI connectivity remain to be confirmed. Never commit access tokens, cloud credentials or local secrets to GitHub.
 
 ### Regenerate Graphviz diagrams
 

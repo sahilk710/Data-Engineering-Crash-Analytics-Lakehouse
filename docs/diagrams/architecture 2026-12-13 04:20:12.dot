@@ -13,13 +13,12 @@ digraph Lakehouse {
  dq [label="06  DQX quality gate\n8 error rules + city-specific warnings",fillcolor="#E9EEF5"];
  silver [label="SILVER  |  crash_unified\n3,039,081 rows",fillcolor="#E4EBF4",color="#64748B",penwidth=1.6];
  quar [label="crash_quarantine\n1,819 rows retained",fillcolor="#FCE9E7",color="#C66C61"];
- cut [label="2015–2023 analysis window"];
- exclude [label="566,177 outside window\nRetained in Silver",fillcolor="#F4F7FB"];
- gold [label="GOLD  |  Dimensional model\n2,472,904 fact rows\n4 dimensions + factor bridge",fillcolor="#FFF2CD",color="#C49A32",penwidth=1.6];
+ gold [label="GOLD  |  Star schema\nfact_crash 3,039,081 rows\n5 dimensions + factor bridge",fillcolor="#FFF2CD",color="#C49A32",penwidth=1.6];
+ window [label="BI year views: 2015–2023\nfilter dim_date.is_analysis_year",fillcolor="#F4F7FB"];
  ops [label="OPS  |  Audit & validation\ncheck_results / pipeline_runs\nBatch IDs + reconciliation",fillcolor="#E5F3ED",color="#4B9277"];
  raw -> pq -> bronze -> prof -> lookup -> std -> dq;
- dq -> silver [label="Pass / warn"]; dq -> quar [label="Error"]; silver -> cut -> gold; cut -> exclude [style=dashed];
- {rank=same; bronze;ops;} {rank=same; silver;quar;} {rank=same; gold;exclude;}
+ dq -> silver [label="Pass / warn"]; dq -> quar [label="Error"]; silver -> gold [label="07–09"]; gold -> window [style=dashed];
+ {rank=same; bronze;ops;} {rank=same; silver;quar;} {rank=same; gold;window;}
  bronze -> ops [style=dashed,constraint=false]; dq -> ops [style=dashed,constraint=false]; gold -> ops [style=dashed,constraint=false];
  }
  ny -> raw; ch -> raw; au -> raw; map -> raw;
