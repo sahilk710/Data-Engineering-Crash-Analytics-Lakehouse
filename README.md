@@ -188,15 +188,17 @@ Warnings retain the crash and record boolean flags: `warn_invalid_coords`, `warn
 | Notebook | Implementation | Passed checks |
 |---|---|---:|
 | `07_dimensions` | Generate five dimensions with Unknown members: calendar 2012–2024, 24 hours, severity, factor (with groups), city | 29 |
-| `08_facts` | Resolve keys for every unified crash, build `fact_crash` and the factor bridge with full coverage | 42 |
+| `08_facts` | Resolve keys for every unified crash, build `fact_crash` and the factor bridge with full coverage | 46 |
 | `09_gold_verification` | Re-prove the brief's five Gold checks (row count, totals per city, orphans, uniqueness, coverage) and the BI star joins | 42 |
-| **Total** | | **113** |
+| **Total** | | **117** |
 
 `fact_crash` holds every validated crash, as the brief's row-count check requires (`fact_crash` rows = `silver.crash_unified` rows). The "use 2015 to 2023 for year views" rule is applied in BI through `dim_date.is_analysis_year`, so partial first years and the three-month 2024 fragment stay queryable without distorting year comparisons. `08_facts` proves that this filter reproduces the previously verified 2015–2023 figures exactly (2,472,904 crashes, 733,123 injured, 4,126 killed, 3,925 fatal crashes). Small dimensions are broadcast in joins. No performance benchmark is claimed.
 
 ## Gold dimensional model
 
-![Implemented Gold star schema](docs/diagrams/star-schema.svg)
+![Gold dimensional model (Navicat)](docs/model/crash_lakehouse_gold_model.svg)
+
+Designed in Navicat: the model file is `docs/model/crash_lakehouse_gold_model.ndm2`, with a PDF export next to it. The DDL it was reverse-engineered from is `docs/model/crash_lakehouse_gold_model.sql`; column names, order and keys match `crash_lakehouse.gold` exactly. Column types, Unknown members and the five Phase 1 design answers are in [`docs/design_answers.md`](docs/design_answers.md).
 
 | Table | Grain | Rows | Purpose |
 |---|---|---:|---|
@@ -310,7 +312,8 @@ Data-Engineering-Crash-Analytics-Lakehouse/
 ├── orchestration/           # Planned Job configuration
 ├── bi/                      # Planned Tableau and Power BI artifacts
 ├── docs/                    # Model, design decisions and final report
-│   └── diagrams/            # Graphviz DOT + SVG + PNG (this README bundle)
+│   ├── diagrams/            # Architecture diagram (Graphviz DOT + SVG + PNG)
+│   └── model/               # Navicat model (.ndm2), DDL (.sql, .db), exported diagram (.svg, .pdf)
 └── README.md
 ```
 
@@ -328,15 +331,13 @@ Notebook names are shown without file extensions. Existing folder READMEs and no
 
 The notebooks pin DQX 0.17.2 (`%pip install databricks-labs-dqx==0.17.2`). Full pipeline execution on a fresh workspace and actual BI connectivity remain to be confirmed. Never commit access tokens, cloud credentials or local secrets to GitHub.
 
-### Regenerate Graphviz diagrams
+### Regenerate the architecture diagram
 
 Install Graphviz locally (macOS example: `brew install graphviz`), then run from the repository root:
 
 ```bash
-for diagram in architecture star-schema; do
-  dot -Tsvg "docs/diagrams/$diagram.dot" -o "docs/diagrams/$diagram.svg"
-  dot -Tpng -Gdpi=120 "docs/diagrams/$diagram.dot" -o "docs/diagrams/$diagram.png"
-done
+dot -Tsvg docs/diagrams/architecture.dot -o docs/diagrams/architecture.svg
+dot -Tpng -Gdpi=120 docs/diagrams/architecture.dot -o docs/diagrams/architecture.png
 ```
 
 ## Orchestration (planned)

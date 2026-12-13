@@ -1,6 +1,6 @@
 # Phase 1: Dimensional model and design answers
 
-Gold lives in Databricks (Unity Catalog, catalog `crash_lakehouse`, schema `gold`). The model below is what `03_gold/07–09` build and verify; the Navicat diagram documents it.
+Gold lives in Databricks (Unity Catalog, catalog `crash_lakehouse`, schema `gold`). The model below is what `03_gold/07–09` build and verify; the Navicat diagram documents it. The Navicat model is `docs/model/crash_lakehouse_gold_model.ndm2` (diagram exported as `.svg` and `.pdf` beside it). It was reverse-engineered from `docs/model/crash_lakehouse_gold_model.sql` through a SQLite copy, `crash_lakehouse_gold_model.db`.
 
 ## Model for Navicat
 
@@ -20,7 +20,7 @@ Grain: **one row in `fact_crash` per crash**. Contributing factors sit in `bridg
 | | latitude, longitude | DOUBLE | attributes |
 | | borough | VARCHAR(20) | attribute (NYC only) |
 | | street_name | VARCHAR(200) | attribute |
-| | warn_invalid_coords, warn_coords_outside_city, warn_invalid_speed, warn_unmapped_primary, warn_empty_factor_codes, warn_missing_borough, warn_midnight_time, warn_date_estimated | BOOLEAN | quality flags |
+| | warn_invalid_coords, warn_invalid_speed, warn_unmapped_primary, warn_empty_factor_codes, warn_missing_borough, warn_coords_outside_city, warn_midnight_time, warn_date_estimated | BOOLEAN | quality flags |
 | | _batch_id | VARCHAR(20) | lineage |
 | **bridge_crash_factor** | crash_key | VARCHAR(140) | PK part, FK -> fact_crash |
 | | factor_key | INT | PK part, FK -> dim_factor |
