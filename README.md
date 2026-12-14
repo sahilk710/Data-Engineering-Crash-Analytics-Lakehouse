@@ -159,7 +159,7 @@ Gold contains all valid Silver records. `dim_date.is_analysis_year` selects 2015
 
 ## Gold dimensional model
 
-![Gold star schema](docs/diagrams/star-schema.svg)
+![Gold star schema](docs/model/crash_lakehouse_gold_model.svg)
 
 The authoritative physical design is documented in the [Navicat model](docs/model/crash_lakehouse_gold_model.ndm2) and [DDL](docs/model/crash_lakehouse_gold_model.sql). The Graphviz illustration shows logical relationships.
 
