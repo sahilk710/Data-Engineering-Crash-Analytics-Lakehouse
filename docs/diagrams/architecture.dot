@@ -8,20 +8,21 @@ digraph Lakehouse {
  pq [label="Parquet staging\nAll source columns as strings"];
  bronze [label="BRONZE  |  3,040,900 crashes\n3 city tables + mapping\nOriginal values + lineage",fillcolor="#F8E9D9",color="#B77938",penwidth=1.6];
  prof [label="03  Profile with DQX and PySpark"];
- lookup [label="04  Factor lookup\n166 normalized entries"];
- std [label="05  Standardize 3 city schemas\nTimestamps, counts, severity, factors"];
- dq [label="06  DQX quality gate\n8 error rules + city-specific warnings",fillcolor="#E9EEF5"];
+ lookup [label="04  Factor lookup\n166 normalized entries\n8 documented corrections"];
+ std [label="05  Standardize 3 city schemas\nTimestamps, counts, severity, street, factors"];
+ dq [label="06  DQX quality gate\n8 error + 8 warning rules",fillcolor="#E9EEF5"];
  silver [label="SILVER  |  crash_unified\n3,039,081 rows",fillcolor="#E4EBF4",color="#64748B",penwidth=1.6];
  quar [label="crash_quarantine\n1,819 rows retained",fillcolor="#FCE9E7",color="#C66C61"];
- gold [label="GOLD  |  Star schema\nfact_crash 3,039,081 rows\n5 dimensions + factor bridge",fillcolor="#FFF2CD",color="#C49A32",penwidth=1.6];
- window [label="BI year views: 2015–2023\nfilter dim_date.is_analysis_year",fillcolor="#F4F7FB"];
+ cut [label="BI filter: is_analysis_year\n2015–2023; Chicago from 2018"];
+
+ gold [label="GOLD  |  Dimensional model\n3,039,081 fact rows\n5 dimensions + factor bridge",fillcolor="#FFF2CD",color="#C49A32",penwidth=1.6];
  ops [label="OPS  |  Audit & validation\ncheck_results / pipeline_runs\nBatch IDs + reconciliation",fillcolor="#E5F3ED",color="#4B9277"];
  raw -> pq -> bronze -> prof -> lookup -> std -> dq;
- dq -> silver [label="Pass / warn"]; dq -> quar [label="Error"]; silver -> gold [label="07–09"]; gold -> window [style=dashed];
- {rank=same; bronze;ops;} {rank=same; silver;quar;} {rank=same; gold;window;}
+ dq -> silver [label="Pass / warn"]; dq -> quar [label="Error"]; silver -> gold; gold -> cut [style=dashed];
+ {rank=same; bronze;ops;} {rank=same; silver;quar;} 
  bronze -> ops [style=dashed,constraint=false]; dq -> ops [style=dashed,constraint=false]; gold -> ops [style=dashed,constraint=false];
  }
  ny -> raw; ch -> raw; au -> raw; map -> raw;
- {rank=same; tb [label="TABLEAU WORKBOOK\n10 questions, 4 dashboards\n+ sources page",fillcolor="#EDF3FC",style="rounded,filled"]; report [label="FINAL REPORT\ndocs/report",style="rounded,filled"];}
- gold -> tb [label="Gold extract"]; tb -> report;
+ {rank=same; tb [label="TABLEAU\n12 views / 4 dashboards",fillcolor="#EDF3FC",style="rounded,filled"]; pbi [label="POWER BI\nCompleted (team reported)",fillcolor="#FFF7DF",style="rounded,filled"]; report [label="FINAL REPORT\nCompleted",style="rounded,filled"];}
+ cut -> tb; gold -> pbi; gold -> report;
 }
